@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scheibenkratz-Kalender</title>
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#fff; --ink:#1b2430; --muted:#6b7686; --line:#e3e7ee;
+    --free:#2e9d5b; --free-bg:#e3f5ea;
+    --maybe:#c98a00; --maybe-bg:#fff3d6;
+    --frost:#d0453a; --frost-bg:#fde5e2;
+    --ice:#5b4fcf; --ice-bg:#e8e5fb;
+    --accent:#2563eb;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#11151b; --card:#1a2029; --ink:#e7ecf3; --muted:#93a0b2; --line:#2a323e;
+      --free-bg:#163524; --maybe-bg:#3a2d0b; --frost-bg:#3e1a17; --ice-bg:#25204d; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.4}
+  main{max-width:880px;margin:0 auto;padding:16px}
+  h1{font-size:1.4rem;margin:4px 0 2px}
+  .sub{color:var(--muted);font-size:.9rem;margin:0 0 14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+  label{font-size:.78rem;color:var(--muted);display:block;margin-bottom:3px}
+  input,select,button{font:inherit;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+  input[type=text]{min-width:0;flex:1}
+  .grow{flex:1;min-width:180px}
+  button{cursor:pointer;background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+  #results{margin-top:8px;display:flex;flex-direction:column;gap:4px}
+  #results button{text-align:left;background:var(--bg);color:var(--ink);border-color:var(--line)}
+  .loc{font-weight:600}
+  .today{display:flex;gap:14px;align-items:center}
+  .big{font-size:2.6rem;line-height:1}
+  .today h2{margin:0;font-size:1.15rem}
+  .today p{margin:3px 0 0;color:var(--muted);font-size:.9rem}
+  .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+  .dow{font-size:.72rem;color:var(--muted);text-align:center;padding-bottom:2px}
+  .day{border-radius:11px;padding:7px 4px;min-height:86px;text-align:center;cursor:pointer;border:2px solid transparent;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--bg)}
+  .day.empty{visibility:hidden}
+  .day .d{font-size:.78rem;font-weight:600}
+  .day .ic{font-size:1.5rem}
+  .day .t{font-size:.72rem;color:var(--muted)}
+  .day .lbl{font-size:.68rem;font-weight:600}
+  .day.sel{border-color:var(--accent)}
+  .lv0{background:var(--free-bg)} .lv0 .lbl{color:var(--free)}
+  .lv1{background:var(--maybe-bg)} .lv1 .lbl{color:var(--maybe)}
+  .lv2{background:var(--frost-bg)} .lv2 .lbl{color:var(--frost)}
+  .lv3{background:var(--ice-bg)} .lv3 .lbl{color:var(--ice)}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.78rem;color:var(--muted);margin-top:10px}
+  .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+  #detail h3{margin:0 0 4px;font-size:1.05rem}
+  #detail ul{margin:6px 0 0;padding-left:18px;font-size:.9rem}
+  #chart{width:100%;height:auto;margin-top:8px}
+  .chartlegend{display:flex;gap:12px;font-size:.75rem;color:var(--muted);flex-wrap:wrap}
+  .chartlegend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px;border-radius:2px}
+  .msg{color:var(--muted);font-size:.9rem}
+  .err{color:var(--frost)}
+  details{font-size:.85rem;color:var(--muted)}
+  details p{margin:6px 0}
+  @media (max-width:520px){ main{padding:10px} .card{padding:10px} .grid{gap:3px} .day{min-height:74px;padding:5px 2px} .day .ic{font-size:1.25rem} .day .t{font-size:.65rem} .day .lbl{font-size:.6rem} }
+</style>
+</head>
+<body>
+<main>
+  <h1>❄️ Scheibenkratz-Kalender</h1>
+  <p class="sub">Muss ich morgens kratzen? Vorhersage für die nächsten 16 Tage.</p>
+
+  <section class="card">
+    <div class="row">
+      <div class="grow">
+        <label for="q">Ort</label>
+        <div class="row"><input id="q" type="text" placeholder="z. B. Leipzig" autocomplete="off"><button id="search">Suchen</button><button id="geo" class="ghost" title="Aktuellen Standort verwenden">📍</button></div>
+      </div>
+    </div>
+    <div id="results"></div>
+    <div class="row" style="margin-top:10px">
+      <div><label for="park">Auto abgestellt ab</label><input id="park" type="time" value="18:00"></div>
+      <div><label for="dep">Losfahren um</label><input id="dep" type="time" value="07:30"></div>
+      <div><label for="spot">Stellplatz</label>
+        <select id="spot">
+          <option value="1">Freie Fläche</option>
+          <option value="0.7">Halb geschützt (Hauswand, Baum)</option>
+          <option value="0.4">Gut geschützt (Carport)</option>
+        </select></div>
+    </div>
+    <p class="msg" id="locline" style="margin:10px 0 0"></p>
+  </section>
+
+  <section class="card" id="todayCard" hidden></section>
+
+  <section class="card" id="calCard" hidden>
+    <div class="grid" id="cal"></div>
+    <div class="legend">
+      <span style="--c:var(--free)">Frei</span>
+      <span style="--c:var(--maybe)">Vielleicht leicht beschlagen/Reif</span>
+      <span style="--c:var(--frost)">Kratzen (Reif)</span>
+      <span style="--c:var(--ice)">Eis / Schnee</span>
+    </div>
+  </section>
+
+  <section class="card" id="detail" hidden></section>
+
+  <section class="card">
+    <details>
+      <summary>Wie wird das berechnet?</summary>
+      <p>Für jede Nacht (vom Abstellen bis zur Abfahrt) holt die App stündliche Werte von Open-Meteo: Lufttemperatur, Taupunkt, Bewölkung, Wind, Niederschlag und Wetterlage.</p>
+      <p>Bei klarem Himmel und wenig Wind strahlt die Scheibe Wärme ab und wird bis zu ca. 4 °C kälter als die Luft. Liegt diese geschätzte Scheibentemperatur unter 0 °C <em>und</em> am oder unter dem Taupunkt, bildet sich Reif. Wolken und Wind verringern den Effekt, ein geschützter Stellplatz ebenfalls.</p>
+      <p>Schnee, gefrierender Regen oder Nässe, die später gefriert, zählen als „Eis / Schnee“. Es bleibt eine Schätzung – lokale Gegebenheiten können abweichen.</p>
+      <p>Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</p>
+    </details>
+  </section>
+</main>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k){ try{ return JSON.parse(localStorage.getItem("skr_"+k)); }catch(e){ return null; } },
+    set(k,v){ try{ localStorage.setItem("skr_"+k, JSON.stringify(v)); }catch(e){} }
+  };
+  const LEVELS = [
+    {name:"Frei", icon:"😎"},
+    {name:"Vielleicht", icon:"🌫️"},
+    {name:"Kratzen", icon:"🧊"},
+    {name:"Eis/Schnee", icon:"❄️"}
+  ];
+  const DOW = ["Mo","Di","Mi","Do","Fr","Sa","So"];
+  let loc = store.get("loc");
+  let data = null, days = [], selected = null;
+
+  // restore settings
+  ["park","dep","spot"].forEach(id => { const v = store.get(id); if(v) $(id).value = v; $(id).addEventListener("change", () => { store.set(id, $(id).value); if(data) evaluate(); }); });
+
+  $("search").onclick = search;
+  $("q").addEventListener("keydown", e => { if(e.key === "Enter") search(); });
+  $("geo").onclick = () => {
+    if(!navigator.geolocation){ setMsg("Standort wird von diesem Browser nicht unterstützt.", true); return; }
+    setMsg("Standort wird ermittelt …");
+    navigator.geolocation.getCurrentPosition(p => {
+      setLoc({name:"Aktueller Standort", lat:p.coords.latitude, lon:p.coords.longitude});
+    }, () => setMsg("Standort nicht verfügbar – bitte Ort suchen.", true), {timeout:10000});
+  };
+
+  function setMsg(t, err){ $("locline").textContent = t; $("locline").className = "msg" + (err ? " err" : ""); }
+
+  async function search(){
+    const q = $("q").value.trim(); if(!q) return;
+    $("results").innerHTML = '<span class="msg">Suche …</span>';
+    try{
+      const r = await fetch("https://geocoding-api.open-meteo.com/v1/search?count=6&language=de&name=" + encodeURIComponent(q));
+      const j = await r.json();
+      $("results").innerHTML = "";
+      if(!j.results || !j.results.length){ $("results").innerHTML = '<span class="msg">Nichts gefunden.</span>'; return; }
+      j.results.forEach(x => {
+        const b = document.createElement("button");
+        b.textContent = [x.name, x.admin1, x.country].filter(Boolean).join(", ");
+        b.onclick = () => { $("results").innerHTML = ""; $("q").value = ""; setLoc({name:b.textContent, lat:x.latitude, lon:x.longitude}); };
+        $("results").appendChild(b);
+      });
+    }catch(e){ $("results").innerHTML = '<span class="msg err">Suche fehlgeschlagen. Internetverbindung prüfen.</span>'; }
+  }
+
+  function setLoc(l){ loc = l; store.set("loc", l); load(); }
+
+  async function load(){
+    if(!loc){ setMsg("Bitte zuerst einen Ort suchen."); return; }
+    setMsg("Lade Wetterdaten für " + loc.name + " …");
+    const vars = "temperature_2m,dew_point_2m,relative_humidity_2m,cloud_cover,wind_speed_10m,precipitation,snowfall,weather_code,is_day";
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&hourly=${vars}&forecast_days=16&past_days=1&timezone=auto&wind_speed_unit=kmh`;
+    try{
+      const r = await fetch(url);
+      if(!r.ok) throw new Error(r.status);
+      data = await r.json();
+      setMsg("📍 " + loc.name + " · Stand " + new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}));
+      evaluate();
+    }catch(e){ setMsg("Wetterdaten konnten nicht geladen werden. Internetverbindung prüfen.", true); }
+  }
+
+  // ---- model ----
+  function glassTemp(h, shelter){
+    // radiative cooling of the windshield on clear, calm nights
+    const clear = Math.pow(1 - h.cloud/100, 1.5);
+    const calm = Math.max(0.15, 1 - h.wind/22);
+    const night = h.isDay ? 0.25 : 1;
+    return h.t - 4.0 * clear * calm * night * shelter;
+  }
+
+  function evaluate(){
+    const H = data.hourly, shelter = parseFloat($("spot").value);
+    const hours = H.time.map((t,i) => ({
+      time:t, t:H.temperature_2m[i], td:H.dew_point_2m[i], rh:H.relative_humidity_2m[i],
+      cloud:H.cloud_cover[i], wind:H.wind_speed_10m[i], pr:H.precipitation[i], sn:H.snowfall[i],
+      wc:H.weather_code[i], isDay:H.is_day[i]
+    }));
+    hours.forEach(h => { h.tg = glassTemp(h, shelter); });
+    const idx = {}; hours.forEach((h,i) => idx[h.time] = i);
+    const [ph,pm] = $("park").value.split(":").map(Number);
+    const [dh,dm] = $("dep").value.split(":").map(Number);
+    const pad = n => String(n).padStart(2,"0");
+
+    // unique dates (local, as returned by API)
+    const dates = [...new Set(hours.map(h => h.time.slice(0,10)))];
+    const todayStr = localDate(data.utc_offset_seconds);
+    const nowKey = new Date(Date.now() + data.utc_offset_seconds*1000).toISOString().slice(0,13) + ":00";
+    days = [];
+    for(let di = 1; di < dates.length; di++){
+      const date = dates[di];
+      if(date < todayStr) continue;
+      const prev = dates[di-1];
+      const parkOvernight = (ph*60+pm) > (dh*60+dm);
+      const startKey = (parkOvernight ? prev : date) + "T" + pad(ph) + ":00";
+      const endKey = date + "T" + pad(dh) + ":00";
+      const s = idx[startKey], e = idx[endKey];
+      if(s === undefined || e === undefined || e < s) continue;
+      if(endKey < nowKey) continue; // Abfahrt schon vorbei
+      const win = hours.slice(s, e+1);
+      days.push(Object.assign({date, win}, judge(win)));
+    }
+    render();
+  }
+
+  function judge(win){
+    const reasons = [];
+    let level = 0;
+    const minTg = Math.min(...win.map(h => h.tg));
+    const minT = Math.min(...win.map(h => h.t));
+    const last = win[win.length-1];
+    const snow = win.reduce((a,h) => a + h.sn, 0);
+    const freezingRain = win.some(h => [56,57,66,67].includes(h.wc));
+    // wet glass that freezes later
+    let wetFreeze = false, wet = false;
+    win.forEach(h => { if(h.pr >= 0.1) wet = true; else if(wet && h.tg <= -0.5) wetFreeze = true; if(h.pr >= 0.1 && h.tg <= 0) wetFreeze = true; });
+
+    // frost deposition
+    const frostHours = win.filter(h => h.tg <= 0 && h.tg <= h.td + 0.5).length;
+    const nearHours = win.filter(h => h.tg <= 1.5 && h.tg <= h.td + 1.5).length;
+
+    if(snow >= 0.2 && minT <= 1.5){ level = 3; reasons.push(`Schneefall in der Nacht (ca. ${snow.toFixed(1)} cm)`); }
+    if(freezingRain){ level = 3; reasons.push("Gefrierender Regen / Sprühregen gemeldet"); }
+    if(wetFreeze && level < 3){ level = 3; reasons.push("Nasse Scheibe gefriert – Eisschicht wahrscheinlich"); }
+    if(level < 2 && frostHours >= 2){ level = 2; reasons.push(`Reifbildung in ca. ${frostHours} Stunden (Scheibe unter 0 °C und am Taupunkt)`); }
+    else if(level < 2 && frostHours === 1){ level = 1; reasons.push("Kurzzeitig Reif möglich"); }
+    if(level < 1 && nearHours >= 2){ level = 1; reasons.push("Knapp über Frost – leichter Reif oder Beschlag möglich"); }
+    if(level === 0){
+      if(minTg > 1.5) reasons.push("Scheibe bleibt über dem Gefrierpunkt");
+      else reasons.push("Luft zu trocken für Reif");
+    }
+    const avgCloud = win.reduce((a,h) => a + h.cloud, 0) / win.length;
+    const avgWind = win.reduce((a,h) => a + h.wind, 0) / win.length;
+    if(level >= 1 && level < 3){
+      if(avgCloud < 30) reasons.push("Klarer Himmel begünstigt Abkühlung der Scheibe");
+      if(avgWind < 6) reasons.push("Kaum Wind");
+    }
+    return {level, reasons, minT, minTg, depT:last.t, avgCloud, avgWind};
+  }
+
+  function localDate(off){
+    const d = new Date(Date.now() + off*1000);
+    return d.toISOString().slice(0,10);
+  }
+  const fmt = (d, o) => new Date(d + "T12:00:00").toLocaleDateString("de-DE", o);
+  const r1 = x => (Math.round(x*10)/10).toLocaleString("de-DE");
+
+  function render(){
+    if(!days.length){ setMsg("Keine Daten für den gewählten Zeitraum.", true); return; }
+    // today card (next morning)
+    const n = days[0];
+    const lv = LEVELS[n.level];
+    const verdict = ["Kein Kratzen nötig 🎉","Eventuell kurz wischen/kratzen","Kratzer bereitlegen!","Eis/Schnee – mehr Zeit einplanen!"][n.level];
+    $("todayCard").hidden = false;
+    $("todayCard").className = "card lv" + n.level;
+    $("todayCard").innerHTML = `<div class="today"><div class="big">${lv.icon}</div><div>
+      <h2>${fmt(n.date,{weekday:"long", day:"numeric", month:"long"})}: ${verdict}</h2>
+      <p>Tiefste Luft ${r1(n.minT)} °C · Scheibe geschätzt ${r1(n.minTg)} °C · bei Abfahrt ${r1(n.depT)} °C</p></div></div>`;
+
+    // calendar
+    const cal = $("cal"); cal.innerHTML = "";
+    DOW.forEach(d => { const e = document.createElement("div"); e.className = "dow"; e.textContent = d; cal.appendChild(e); });
+    const first = new Date(days[0].date + "T12:00:00");
+    const offset = (first.getDay() + 6) % 7;
+    for(let i = 0; i < offset; i++){ const e = document.createElement("div"); e.className = "day empty"; cal.appendChild(e); }
+    days.forEach((d,i) => {
+      const e = document.createElement("div");
+      e.className = "day lv" + d.level + (selected === d.date ? " sel" : "");
+      e.innerHTML = `<div class="d">${fmt(d.date,{day:"numeric", month:"numeric"})}</div><div class="ic">${LEVELS[d.level].icon}</div><div class="t">${r1(d.minT)}°</div><div class="lbl">${LEVELS[d.level].name}</div>`;
+      e.onclick = () => { selected = d.date; render(); $("detail").scrollIntoView({behavior:"smooth", block:"nearest"}); };
+      cal.appendChild(e);
+    });
+    $("calCard").hidden = false;
+    showDetail(days.find(d => d.date === selected) || days[0]);
+  }
+
+  function showDetail(d){
+    const el = $("detail"); el.hidden = false;
+    const far = (new Date(d.date) - new Date(days[0].date)) / 864e5 > 6;
+    el.innerHTML = `<h3>${LEVELS[d.level].icon} Nacht zum ${fmt(d.date,{weekday:"long", day:"numeric", month:"long"})} – ${LEVELS[d.level].name}</h3>
+      <div class="msg">Ø Bewölkung ${Math.round(d.avgCloud)} % · Ø Wind ${Math.round(d.avgWind)} km/h${far ? " · <em>Langfristprognose, noch unsicher</em>" : ""}</div>
+      <ul>${d.reasons.map(r => `<li>${r}</li>`).join("")}</ul>
+      ${chart(d.win)}
+      <div class="chartlegend"><span><i style="background:#e0752d"></i>Luft</span><span><i style="background:#2563eb"></i>Scheibe (geschätzt)</span><span><i style="background:#10a5a5"></i>Taupunkt</span><span><i style="background:#7aa7ff;height:8px;opacity:.5"></i>Niederschlag</span></div>`;
+  }
+
+  function chart(win){
+    const W = 600, Hh = 200, L = 34, R = 10, T = 10, B = 26;
+    const vals = win.flatMap(h => [h.t, h.tg, h.td]);
+    let lo = Math.floor(Math.min(...vals, -1)) - 1, hi = Math.ceil(Math.max(...vals, 1)) + 1;
+    const x = i => L + (W-L-R) * (win.length === 1 ? 0.5 : i/(win.length-1));
+    const y = v => T + (Hh-T-B) * (1 - (v-lo)/(hi-lo));
+    const line = (k, c, dash) => `<polyline fill="none" stroke="${c}" stroke-width="2.2" ${dash ? 'stroke-dasharray="5 4"' : ""} points="${win.map((h,i) => x(i).toFixed(1)+","+y(h[k]).toFixed(1)).join(" ")}"/>`;
+    let g = "";
+    const step = (hi-lo) > 12 ? 4 : 2;
+    for(let v = Math.ceil(lo/step)*step; v <= hi; v += step){
+      g += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" stroke-opacity="${v===0?0.45:0.1}"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">${v}°</text>`;
+    }
+    const bw = (W-L-R)/Math.max(win.length,1)*0.6;
+    const bars = win.map((h,i) => h.pr > 0 ? `<rect x="${x(i)-bw/2}" y="${Hh-B-Math.min(h.pr*20,60)}" width="${bw}" height="${Math.min(h.pr*20,60)}" fill="#7aa7ff" opacity=".45"/>` : "").join("");
+    const labels = win.map((h,i) => (i % 2 === 0 || win.length < 9) ? `<text x="${x(i)}" y="${Hh-8}" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity=".6">${h.time.slice(11,13)}</text>` : "").join("");
+    return `<svg id="chart" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Temperaturverlauf der Nacht">${g}${bars}${line("t","#e0752d")}${line("td","#10a5a5",true)}${line("tg","#2563eb")}${labels}</svg>`;
+  }
+
+  if(loc) load(); else setMsg("Bitte zuerst einen Ort suchen (oder 📍 für deinen Standort).");
+})();
+</script>
+</body>
+</html>
